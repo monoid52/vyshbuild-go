@@ -1,0 +1,57 @@
+name: vyshbuild
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+      args: { SERVICE: gateway }
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PORT:-8080}:8080"
+    depends_on: [store, analyze]
+    read_only: true
+    user: "65532:65532"
+    mem_limit: 96m
+    restart: unless-stopped
+    networks: [edge, backend]
+  store:
+    build:
+      context: .
+      target: service
+      args: { SERVICE: store }
+    volumes: [artifacts:/data]
+    read_only: true
+    mem_limit: 96m
+    restart: unless-stopped
+    networks: [backend]
+  analyze:
+    build:
+      context: .
+      target: service
+      args: { SERVICE: analyze }
+    volumes: [reports:/data, "launcher-socket:/run/build:ro"]
+    depends_on: [launcher]
+    read_only: true
+    mem_limit: 96m
+    restart: unless-stopped
+    networks: [backend]
+  launcher:
+    image: vyshbuild-sandbox:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: Dockerfile.sandbox
+    network_mode: none
+    read_only: true
+    volumes:
+      - launcher-socket:/run/build
+      - /var/run/docker.sock:/var/run/docker.sock
+    mem_limit: 96m
+    restart: unless-stopped
+networks:
+  edge: {}
+  backend:
+    internal: true
+volumes:
+  artifacts: {}
+  reports: {}
+  launcher-socket: {}

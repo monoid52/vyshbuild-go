@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ВышBuild — проверка сдач</title>
+<style>
+  [hidden] { display: none !important; }
+  body { max-width: 58rem; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui,sans-serif; color: #172635; }
+  h1,h2 { line-height: 1.2; } label { display: block; margin: .7rem 0; }
+  input,select,button { font: inherit; max-width: 100%; } button { cursor: pointer; }
+  section { margin-top: 2rem; } pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .7rem; }
+  td,th { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid #ddd; }
+  .scroll { overflow-x: auto; } #message { font-weight: 600; }
+  [data-status=passed] { color: #12613e; } [data-status=failed] { color: #9b2424; }
+</style>
+<h1>ВышBuild</h1>
+<p>Если зелёное — можно спать. <a href="/swagger/">Swagger UI</a> · <a href="https://github.com/monoid52/vyshbuild-go">Исходники</a></p>
+<form id="upload">
+  <label>Студент <input name="student" value="Демо" required maxlength="64"></label>
+  <label>Задание <input name="assignment" value="ДЗ-3" required maxlength="64"></label>
+  <label>Архив <select id="sample">
+    <option>vyshkat-go.zip</option><option>readme-only.zip</option>
+    <option>undefined-variable.zip</option><option>bad-printf.zip</option>
+    <option value="">Свой ZIP…</option>
+  </select></label>
+  <label id="own" hidden>Файл до 4 МиБ <input type="file" id="file" accept=".zip,application/zip"></label>
+  <button>Отправить на проверку</button>
+</form>
+<p id="message" role="status"></p>
+<section id="card" hidden>
+  <h2>Отчёт</h2><p id="verdict"></p><small id="report-id"></small><ol id="steps"></ol>
+</section>
+<section>
+  <h2>Сдачи по заданию</h2>
+  <form id="lookup"><input name="assignment" aria-label="Задание для сводки" value="ДЗ-3" required maxlength="64"> <button>Показать</button></form>
+  <p id="count" role="status"></p><div class="scroll"><table>
+    <thead><tr><th>Студент</th><th>Архив</th><th>Время</th><th>Сборка</th><th>Итог</th><th>Отчёт</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</section>
+<script src="/demo.js" defer></script>
+</html>

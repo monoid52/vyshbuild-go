@@ -1,0 +1,17 @@
+FROM golang:1.26.11-alpine AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY internal internal
+COPY cmd/checker cmd/checker
+COPY cmd/launcher cmd/launcher
+RUN CGO_ENABLED=0 go build -trimpath -o /out/ ./cmd/checker ./cmd/launcher
+
+FROM docker:cli AS dockercli
+FROM golang:1.26.11-alpine
+COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=build /out/ /app/
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off GOTELEMETRY=off GOENV=off \
+    GOPROXY=off GOSUMDB=off GOVCS=*:off GOCACHE=/tmp/cache GOPATH=/tmp/gopath \
+    HOME=/tmp GOMAXPROCS=1 GOMEMLIMIT=200MiB GOFLAGS=-p=1
+ENTRYPOINT ["/app/launcher"]

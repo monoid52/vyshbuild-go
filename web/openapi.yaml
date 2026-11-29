@@ -1,0 +1,133 @@
+openapi: 3.0.3
+info:
+  title: ВышBuild
+  version: 1.0.0
+  description: Синхронная проверка ZIP с консольным Go-приложением. Все запросы идут через Gateway.
+paths:
+  /submissions:
+    post:
+      operationId: submit
+      summary: Сохранить архив и дождаться отчёта
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [student, assignment, file]
+              properties:
+                student: {type: string, example: Демо, description: До 256 байт}
+                assignment: {type: string, example: ДЗ-3, maxLength: 64, description: 'Буквы, цифры, дефисы и подчёркивания'}
+                file: {type: string, format: binary, description: ZIP до 4 МиБ}
+      responses:
+        '201':
+          description: Отчёт готов. Ошибки в работе студента тоже дают 201.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submission, report]
+                properties:
+                  submission: {$ref: '#/components/schemas/Submission'}
+                  report: {$ref: '#/components/schemas/Report'}
+        '400': {$ref: '#/components/responses/Error'}
+        '413': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+        '507': {$ref: '#/components/responses/Error'}
+  /reports/{id}:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    get:
+      operationId: getReport
+      summary: Получить сохранённый отчёт
+      responses:
+        '200': {$ref: '#/components/responses/Report'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /submissions/{id}/analyze:
+    parameters: [{$ref: '#/components/parameters/ID'}]
+    post:
+      operationId: analyzeStored
+      summary: Проверить уже сохранённый архив или вернуть готовый отчёт
+      responses:
+        '200': {$ref: '#/components/responses/Report'}
+        '400': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
+  /assignments/{assignment}/reports:
+    parameters:
+      - in: path
+        name: assignment
+        required: true
+        schema: {type: string, example: ДЗ-3}
+    get:
+      operationId: assignmentSummary
+      summary: Все сдачи по заданию (сначала новые)
+      responses:
+        '200':
+          description: Пустой список, если сдач нет. У ожидающей сдачи оба флага равны null.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - {$ref: '#/components/schemas/Submission'}
+                    - type: object
+                      required: [status, built, success]
+                      properties:
+                        status: {type: string, enum: [pending, passed, failed]}
+                        built: {type: boolean, nullable: true}
+                        success: {type: boolean, nullable: true}
+        '503': {$ref: '#/components/responses/Error'}
+components:
+  parameters:
+    ID:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[a-z2-7]{26}$'}
+  responses:
+    Error:
+      description: Понятная причина ошибки. Если файл уже сохранён, приложена сдача для повтора анализа.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: {type: string}
+              submission: {$ref: '#/components/schemas/Submission'}
+    Report:
+      description: Отчёт со всеми шагами
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Report'}
+  schemas:
+    Submission:
+      type: object
+      required: [id, student, assignment, filename, created_at]
+      properties:
+        id: {type: string}
+        student: {type: string}
+        assignment: {type: string}
+        filename: {type: string}
+        created_at: {type: string, format: date-time}
+    Report:
+      type: object
+      required: [submission_id, built, success, steps]
+      properties:
+        submission_id: {type: string}
+        built: {type: boolean, description: go build завершился успешно}
+        success: {type: boolean, description: Пройдены все пять шагов}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [name, status]
+            properties:
+              name: {type: string, enum: [archive, module, entrypoint, build, vet]}
+              status: {type: string, enum: [passed, failed, skipped]}
+              detail: {type: string}
